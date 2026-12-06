@@ -9,6 +9,9 @@ import {chromium} from "playwright-core";
 
 const root = process.env.STORYBOOK_DIR || "storybook-static";
 const theme = process.env.THEME || "light";
+// Optional: a Storybook locale (the heroui-i18n global) and a story id filter for an extra pass.
+const locale = process.env.LOCALE || "";
+const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const types = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".jpg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4"};
 const base = "http://localhost:6006";
 const server = !existsSync(root) ? null : createServer((req, res) => {
@@ -22,9 +25,9 @@ console.log("fetching index.json");
 const index = await (await fetch(`${base}/index.json`, {signal: AbortSignal.timeout(30000)})).json();
 // Stories that change on their own on every run would be left out here.
 const live = (e) => false;
-const stories = Object.values(index.entries).filter((e) => e.type === "story" && !live(e)).sort((a, b) => a.id.localeCompare(b.id));
+const stories = Object.values(index.entries).filter((e) => e.type === "story" && !live(e) && (!only || only.test(e.id))).sort((a, b) => a.id.localeCompare(b.id));
 console.log(`${stories.length} stories (${Object.values(index.entries).filter((e) => e.type === "story" && live(e)).length} live ones left out)`);
-const out = join("visualci-out", theme);
+const out = join("visualci-out", locale ? `${locale}-${theme}` : theme);
 mkdirSync(out, {recursive: true});
 
 // Flags for deterministic rendering (as used by screenshot-testing tools).
@@ -36,7 +39,7 @@ const context = await browser.newContext({viewport: {width: 1024, height: 768}, 
 await context.addInitScript(() => {
   document.addEventListener("DOMContentLoaded", () => {
     const style = document.createElement("style");
-    style.textContent = "*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}";
+    style.textContent = "*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}#react-scan-root,#react-scan-toolbar-root{display:none!important}";
     document.head.append(style);
   });
   let seed = 42;
@@ -51,7 +54,7 @@ const WORKERS = 6;
 // Each worker loads Storybook once and then switches stories through its
 // channel, which is far faster than reloading the preview for every story.
 async function open(page, id) {
-  await page.goto(`${base}/iframe.html?id=${id}&viewMode=story&globals=heroui-theme:${theme}`, {waitUntil: "load", timeout: 60000});
+  await page.goto(`${base}/iframe.html?id=${id}&viewMode=story&globals=heroui-theme:${theme}${locale ? `;heroui-i18n:${locale}` : ""}`, {waitUntil: "load", timeout: 60000});
   await page.waitForFunction(() => window.__STORYBOOK_ADDONS_CHANNEL__, null, {timeout: 60000});
   await page.waitForSelector("#storybook-root > *", {timeout: 15000}).catch(() => {});
 }

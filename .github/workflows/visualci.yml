@@ -32,6 +32,8 @@ jobs:
           for theme in light dark; do
             STORYBOOK_DIR="$PWD/packages/storybook/storybook-static" THEME=$theme timeout 25m node "$RUNNER_TEMP/pw/shoot.mjs"
           done
+          # Date stories again in Portuguese, whose weekday names are long.
+          STORYBOOK_DIR="$PWD/packages/storybook/storybook-static" THEME=light LOCALE=pt-PT ONLY='calendar|date-' timeout 10m node "$RUNNER_TEMP/pw/shoot.mjs"
 
       - uses: DocSpring/visualci/clients/github-action@v0.2.33
         with:
