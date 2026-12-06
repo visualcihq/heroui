@@ -1,0 +1,39 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [v3]
+  pull_request:
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build Storybook
+        run: pnpm build:storybook
+
+      - name: Take screenshots
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright-core@1.57.0 > /dev/null
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          cp .github/visualci/shoot.mjs "$RUNNER_TEMP/pw/shoot.mjs"
+          for theme in light dark; do
+            STORYBOOK_DIR="$PWD/packages/storybook/storybook-static" THEME=$theme timeout 25m node "$RUNNER_TEMP/pw/shoot.mjs"
+          done
+
+      - uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
